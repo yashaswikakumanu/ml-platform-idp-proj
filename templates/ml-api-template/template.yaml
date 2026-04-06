@@ -1,0 +1,77 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: ml-service-template
+  title: "\U0001F680 Deploy ML Service"
+  description: Create a new ML service with FastAPI + Kubernetes, push to GitHub, and register in Backstage catalog
+spec:
+  owner: yashaswi
+  type: service
+
+  parameters:
+    - title: Service Info
+      required:
+        - name
+        - description
+      properties:
+        name:
+          type: string
+          title: Service Name
+          description: Unique name for the ML service (will be used as repo name)
+          pattern: '^[a-z0-9-]+$'
+          ui:autofocus: true
+        description:
+          type: string
+          title: Description
+          description: A short description of what this ML service does
+        owner:
+          type: string
+          title: Owner
+          description: Owner of the service
+          default: user:guest
+
+    - title: GitHub Repository
+      required:
+        - repoUrl
+      properties:
+        repoUrl:
+          type: string
+          title: Repository Location
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+
+  steps:
+    - id: fetch
+      name: Generate project files
+      action: fetch:template
+      input:
+        url: ./files
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+
+    - id: publish
+      name: Publish to GitHub
+      action: publish:github
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        description: ${{ parameters.description }}
+        repoVisibility: public
+        defaultBranch: main
+
+    - id: register
+      name: Register in Backstage Catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: '/catalog-info.yaml'
+
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: Open in Backstage Catalog
+        entityRef: ${{ steps.register.output.entityRef }}
